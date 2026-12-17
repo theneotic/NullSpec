@@ -1,0 +1,32 @@
+name: TechAPI import
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 4 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: techapi-import
+  cancel-in-progress: false
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
+      - uses: actions/setup-node@60edb5dd545a775178f52524783378180af0d1f8 # v4.0.2
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run import:techapi
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          TECHAPI_BASE_URL: https://gettechapi.github.io/TechAPI/v1
+          IMPORT_BATCH_SIZE: "100"
+          IMPORT_FETCH_DELAY_MS: "150"
+          IMPORT_MAX_RETRIES: "3"
+          IMPORT_USER_AGENT: "NullSpecDataImporter/1.0"
