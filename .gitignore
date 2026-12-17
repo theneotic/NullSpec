@@ -1,0 +1,15 @@
+node_modules
+.next
+out
+.env*
+!.env.example
+.dev.vars
+.dev.vars.*
+.wrangler
+.open-next
+.vercel
+coverage
+*.tsbuildinfo
+.DS_Store
+*.log
+npm-debug.log*
