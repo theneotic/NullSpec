@@ -1,29 +1,29 @@
 :root {
-  --ink: #141518;
-  --muted: #5c606a;
-  --line: #dfddd6;
-  --paper: #f5f4f0;
+  --ink: #111c17;
+  --muted: #52635a;
+  --line: #d6dcd7;
+  --paper: #f3f5f2;
   --surface: #ffffff;
-  --surface-alt: #f0eee8;
-  --blue: #e84c22;
-  --navy: #141518;
-  --win-bg: #eef7f0;
+  --surface-alt: #e9eeea;
+  --blue: #155e42;
+  --navy: #111c17;
+  --win-bg: #dcfce7;
   --win-ink: #14532d;
-  --diff-bg: #faf9f5;
+  --diff-bg: #f6faf7;
 }
 
 [data-theme="dark"] {
-  --ink: #ededeb;
-  --muted: #9a9da6;
-  --line: #27292f;
-  --paper: #0e0f11;
-  --surface: #16181c;
-  --surface-alt: #1d2026;
-  --blue: #ff6238;
-  --navy: #ededeb;
-  --win-bg: #13261a;
-  --win-ink: #86efac;
-  --diff-bg: #1a1c21;
+  --ink: #eaf2ed;
+  --muted: #8fa699;
+  --line: #1f2e27;
+  --paper: #0a100d;
+  --surface: #111a16;
+  --surface-alt: #18251f;
+  --blue: #34d399;
+  --navy: #eaf2ed;
+  --win-bg: #0f2e22;
+  --win-ink: #6ee7b7;
+  --diff-bg: #14201b;
 }
 
 * { box-sizing: border-box; }
@@ -134,6 +134,7 @@ input, select {
 }
 .primary-btn:hover { opacity: 0.92; }
 .primary-btn:active { transform: scale(0.97); }
+[data-theme="dark"] .primary-btn { color: #06281c; }
 .secondary-btn {
   display: inline-flex;
   align-items: center;
