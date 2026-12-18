@@ -195,15 +195,18 @@ function extractCamera(specs: JsonRecord, side: "rear" | "front"): string | null
 function extractTopBenchmark(phone: ComparisonPhone): { display: string; numeric: number | null; unit?: string | null } {
   if (phone.benchmarks.length > 0) {
     const top = [...phone.benchmarks].sort((a, b) => b.score - a.score)[0];
+    const suite = top.benchmark_name.trim();
+    const version = top.suite_version?.trim() ?? "";
+    const label = version ? `${suite} ${version}` : suite;
     return {
-      display: `${top.score.toLocaleString()} (${top.benchmark_name})`,
+      display: `${top.score.toLocaleString()} (${label})`,
       numeric: top.score,
-      unit: top.benchmark_name.trim().toLowerCase(),
+      unit: `${suite.toLowerCase()}::${version.toLowerCase()}`,
     };
   }
   const specs = asRecord(phone.specifications);
   const antutu = pickNumber(specs, ["benchmarks.antutu", "performance.antutu", "antutu"]);
-  if (antutu != null) return { display: `${antutu.toLocaleString()} (AnTuTu)`, numeric: antutu, unit: "antutu" };
+  if (antutu != null) return { display: `${antutu.toLocaleString()} (AnTuTu)`, numeric: antutu, unit: "antutu::" };
   return { display: "—", numeric: null, unit: null };
 }
 

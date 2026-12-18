@@ -1,4 +1,4 @@
-# NullSpec — global smartphone comparison starter
+# SpecGrid — Global & India Smartphone Comparison Platform
 
 A Next.js + TypeScript frontend and server API starter, backed by Supabase/PostgreSQL and designed for Cloudflare deployment. Includes a bulk TechAPI importer, normalized phone/variant schema, admin review workflow, comparison UI, price/benchmark adapters, and deployment guidance.
 
@@ -34,6 +34,9 @@ Open Supabase Dashboard → SQL Editor and run:
 1. `supabase/migrations/0001_initial_schema.sql`
 2. `supabase/migrations/0002_admin_access.sql`
 3. `supabase/migrations/0003_hardening.sql`
+4. `supabase/migrations/0004_v6_platform.sql`
+
+> **Lockfile & CI:** Commit `package-lock.json` and use `npm ci` in CI/deployment pipelines. Run `npm test && npm run lint && npm run typecheck && npm run build` before pushing.
 
 Then create an admin user directly in **Supabase Authentication → Users** (keep public email sign-ups **disabled** in Supabase Auth settings, and enable MFA on your admin account). Sign in at `/admin/login`. In the SQL editor, grant admin:
 

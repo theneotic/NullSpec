@@ -29,4 +29,4 @@ jobs:
           IMPORT_BATCH_SIZE: "100"
           IMPORT_FETCH_DELAY_MS: "150"
           IMPORT_MAX_RETRIES: "3"
-          IMPORT_USER_AGENT: "NullSpecDataImporter/1.0"
+          IMPORT_USER_AGENT: "SpecGridDataImporter/1.0"

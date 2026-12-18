@@ -4,7 +4,9 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 
 function resolveMetadataBase(): URL {
-  const raw = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  const raw =
+    process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL.trim()}` : "");
   if (raw) {
     try {
       const parsed = new URL(raw);
@@ -17,8 +19,8 @@ function resolveMetadataBase(): URL {
 }
 
 export const metadata: Metadata = {
-  title: "CompareLab — Smarter phone comparisons",
-  description: "Compare smartphone specifications, performance and prices across markets.",
+  title: "SpecGrid — Smarter phone comparisons",
+  description: "Compare smartphone specifications, benchmarks, and India & global prices.",
   metadataBase: resolveMetadataBase(),
 };
 

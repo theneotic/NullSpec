@@ -5,7 +5,7 @@ export function SiteFooter() {
     <footer className="footer">
       <div className="shell" style={{ display: "flex", justifyContent: "space-between", gap: 30, flexWrap: "wrap" }}>
         <div>
-          <div className="logo" style={{ color: "white" }}>Compare<span style={{ color: "#91a5ff" }}>Lab</span></div>
+          <div className="logo" style={{ color: "white" }}>Spec<span style={{ color: "#91a5ff" }}>Grid</span></div>
           <p>Independent smartphone research and comparison.<br />Specifications should always be checked against their cited sources.</p>
         </div>
         <div style={{ display: "flex", gap: 22, fontSize: 12 }}>

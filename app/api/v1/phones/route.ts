@@ -1,103 +1,165 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { getRateLimitHeaders, jsonError } from "@/lib/api-utils";
 import { createPublicSupabase } from "@/lib/supabase/server";
-import {
-  parseBrandParam,
-  parseLimit,
-  parseSearchQuery,
-  parseSlugList,
-  quotePostgrestLike,
-} from "@/lib/validation";
 
-export async function GET(request: NextRequest) {
-  const params = request.nextUrl.searchParams;
-  const limit = parseLimit(params.get("limit"), 24, 100);
+const phonesQuerySchema = z.object({
+  q: z.string().trim().max(100).optional(),
+  brand: z.string().trim().max(80).optional(),
+  min_price: z.coerce.number().min(0).optional(),
+  max_price: z.coerce.number().min(0).optional(),
+  ram_gte: z.coerce.number().int().min(1).max(64).optional(),
+  battery_gte: z.coerce.number().int().min(500).max(30000).optional(),
+  refresh_rate_gte: z.coerce.number().int().min(30).max(240).optional(),
+  verification: z.enum(["verified", "reported", "unverified"]).optional(),
+  sort: z.enum(["newest", "price_asc", "price_desc", "battery_desc"]).default("newest"),
+  page: z.coerce.number().int().min(1).default(1),
+  page_size: z.coerce.number().int().min(1).max(100).default(24),
+});
 
-  const qRes = parseSearchQuery(params.get("q"));
-  if (!qRes.ok) {
-    return NextResponse.json({ error: qRes.error }, { status: 400 });
+function sanitizeUnicodeQuery(raw?: string): string | undefined {
+  if (!raw) return undefined;
+  const cleaned = raw.replace(/[^\p{L}\p{N}\s\-+.]/gu, " ").trim();
+  return cleaned.length > 0 ? cleaned : undefined;
+}
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export async function GET(req: NextRequest) {
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const rl = getRateLimitHeaders(ip);
+  if (rl.limited) {
+    return jsonError("Too many requests", 429, rl.headers);
   }
 
-  const excludeRes = parseSlugList(params.get("exclude"), 20);
-  if (!excludeRes.ok) {
-    return NextResponse.json({ error: excludeRes.error }, { status: 400 });
+  const sp = req.nextUrl.searchParams;
+  const parsed = phonesQuerySchema.safeParse({
+    q: sp.get("q") ?? undefined,
+    brand: sp.get("brand") ?? undefined,
+    min_price: sp.get("min_price") ?? undefined,
+    max_price: sp.get("max_price") ?? undefined,
+    ram_gte: sp.get("ram_gte") ?? undefined,
+    battery_gte: sp.get("battery_gte") ?? undefined,
+    refresh_rate_gte: sp.get("refresh_rate_gte") ?? undefined,
+    verification: sp.get("verification") ?? undefined,
+    sort: sp.get("sort") ?? undefined,
+    page: sp.get("page") ?? undefined,
+    page_size: sp.get("page_size") ?? undefined,
+  });
+
+  if (!parsed.success) {
+    return jsonError("Invalid query parameters", 400, rl.headers);
   }
 
-  const brandRes = parseBrandParam(params.get("brand"));
-  if (!brandRes.ok) {
-    return NextResponse.json({ error: brandRes.error }, { status: 400 });
-  }
-
-  let supabase;
   try {
-    supabase = createPublicSupabase();
-  } catch {
-    return NextResponse.json(
-      { error: "Database not configured.", data: [], count: 0 },
-      { status: 503 }
-    );
-  }
+    const supabase = createPublicSupabase();
+    const {
+      q,
+      brand,
+      min_price,
+      max_price,
+      ram_gte,
+      battery_gte,
+      refresh_rate_gte,
+      verification,
+      sort,
+      page,
+      page_size,
+    } = parsed.data;
 
-  let brandId: string | null = null;
-  if (brandRes.kind === "uuid") {
-    brandId = brandRes.value;
-  } else if (brandRes.kind === "slug") {
-    const { data: brandRow } = await supabase
-      .from("brands")
-      .select("id")
-      .eq("slug", brandRes.value)
-      .maybeSingle();
-    if (!brandRow) {
-      return NextResponse.json(
-        { data: [], count: 0, license: "CC BY-SA 4.0" },
-        { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" } }
-      );
+    let brandIdFilter: string | undefined;
+    if (brand) {
+      if (UUID_REGEX.test(brand)) {
+        brandIdFilter = brand;
+      } else {
+        const { data: brandRow } = await supabase
+          .from("brands")
+          .select("id")
+          .eq("slug", brand.toLowerCase())
+          .maybeSingle();
+        if (!brandRow) {
+          return NextResponse.json(
+            { items: [], page, page_size, total: 0, license: "CC BY-SA 4.0" },
+            { headers: { "Cache-Control": "public, s-maxage=120", ...rl.headers } }
+          );
+        }
+        brandIdFilter = brandRow.id;
+      }
     }
-    brandId = brandRow.id;
+
+    let query = supabase
+      .from("phones_public")
+      .select(
+        "id, slug, model_name, chipset, display_size, battery_mah, ram_gb, refresh_rate, starting_price, currency, verification_status, is_published, created_at, brands(name, slug)",
+        { count: "exact" }
+      );
+
+    const safeQ = sanitizeUnicodeQuery(q);
+    if (safeQ) {
+      query = query.or(`model_name.ilike.%${safeQ}%,chipset.ilike.%${safeQ}%,slug.ilike.%${safeQ}%`);
+    }
+    if (brandIdFilter) query = query.eq("brand_id", brandIdFilter);
+    if (min_price !== undefined) query = query.gte("starting_price", min_price);
+    if (max_price !== undefined) query = query.lte("starting_price", max_price);
+    if (ram_gte !== undefined) query = query.gte("ram_gb", ram_gte);
+    if (battery_gte !== undefined) query = query.gte("battery_mah", battery_gte);
+    if (refresh_rate_gte !== undefined) query = query.gte("refresh_rate", refresh_rate_gte);
+    if (verification) query = query.eq("verification_status", verification);
+
+    if (sort === "price_asc") {
+      query = query.order("starting_price", { ascending: true, nullsFirst: false });
+    } else if (sort === "price_desc") {
+      query = query.order("starting_price", { ascending: false, nullsFirst: false });
+    } else if (sort === "battery_desc") {
+      query = query.order("battery_mah", { ascending: false, nullsFirst: false });
+    } else {
+      query = query.order("created_at", { ascending: false });
+    }
+
+    const from = (page - 1) * page_size;
+    const to = from + page_size - 1;
+    const { data, error, count } = await query.range(from, to);
+
+    if (error) {
+      return jsonError("Failed to fetch phones", 500, rl.headers);
+    }
+
+    const items = (data ?? []).map((row) => {
+      const brandObj = Array.isArray(row.brands) ? row.brands[0] : row.brands;
+      return {
+        id: row.id,
+        slug: row.slug,
+        name: row.model_name,
+        brand: (brandObj as { name?: string } | null)?.name ?? "Unknown",
+        brand_slug: (brandObj as { slug?: string } | null)?.slug ?? null,
+        chipset: row.chipset,
+        display_size: row.display_size,
+        battery_mah: row.battery_mah,
+        ram_gb: row.ram_gb,
+        refresh_rate: row.refresh_rate,
+        starting_price: row.starting_price,
+        currency: row.currency,
+        verification_status: row.verification_status,
+        is_published: row.is_published,
+      };
+    });
+
+    return NextResponse.json(
+      {
+        items,
+        page,
+        page_size,
+        total: count ?? items.length,
+        license: "CC BY-SA 4.0",
+      },
+      {
+        headers: {
+          "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300",
+          ...rl.headers,
+        },
+      }
+    );
+  } catch {
+    return jsonError("Database unavailable", 503, rl.headers);
   }
-
-  let query = supabase
-    .from("phones")
-    .select(
-      "id,slug,name,model_number,chipset,display_size_inches,battery_capacity_mah,starting_price,price_currency,verification_status,brand:brands(name)"
-    )
-    .order("name")
-    .limit(limit + excludeRes.value.length);
-
-  if (qRes.value) {
-    const pat = quotePostgrestLike(qRes.value);
-    query = query.or(`name.ilike.${pat},model_number.ilike.${pat},chipset.ilike.${pat}`);
-  }
-
-  if (brandId) {
-    query = query.eq("brand_id", brandId);
-  }
-
-  const { data, error } = await query;
-  if (error) {
-    console.error("Phones API error:", error.message);
-    return NextResponse.json({ error: "Unable to load phones" }, { status: 500 });
-  }
-
-  const excludeSet = new Set(excludeRes.value);
-  const normalized = (data ?? [])
-    .filter((row: any) => !excludeSet.has(row.slug))
-    .slice(0, limit)
-    .map((row: any) => ({
-      id: row.id,
-      slug: row.slug,
-      name: row.name,
-      model_number: row.model_number ?? null,
-      brand: Array.isArray(row.brand) ? row.brand[0]?.name ?? "Unknown" : row.brand?.name ?? "Unknown",
-      chipset: row.chipset ?? null,
-      display_size: row.display_size_inches ?? null,
-      battery_mah: row.battery_capacity_mah ?? null,
-      starting_price: row.starting_price ?? null,
-      currency: row.price_currency ?? null,
-      verification_status: row.verification_status ?? "unverified",
-    }));
-
-  return NextResponse.json(
-    { data: normalized, count: normalized.length, license: "CC BY-SA 4.0" },
-    { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" } }
-  );
 }

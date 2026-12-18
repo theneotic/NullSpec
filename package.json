@@ -1,5 +1,5 @@
 {
-  "name": "global-NullSpec",
+  "name": "specgrid",
   "version": "1.0.0",
   "private": true,
   "engines": {
@@ -11,7 +11,11 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "import:techapi": "tsx scripts/import-techapi.ts"
+    "test": "node --import tsx --test tests/*.test.ts",
+    "import:techapi": "tsx scripts/import-techapi.ts",
+    "sync:benchmarks": "tsx scripts/sync-benchmarks.ts",
+    "enrich:mobileapi": "tsx scripts/enrich-mobileapi.ts",
+    "sync:prices": "tsx scripts/sync-prices.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.6.1",

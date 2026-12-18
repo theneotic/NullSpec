@@ -1,102 +1,97 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { getRateLimitHeaders, jsonError } from "@/lib/api-utils";
+import { convertCurrency, normalizeCurrencyCode } from "@/lib/currency";
+import { getFxRates } from "@/lib/providers/frankfurter";
 import { createPublicSupabase } from "@/lib/supabase/server";
-import { parseSlugList } from "@/lib/validation";
-import type { ComparisonPhone } from "@/types/phone";
 
-export async function GET(request: NextRequest) {
-  const slugsRes = parseSlugList(request.nextUrl.searchParams.get("phones"), 4);
-  if (!slugsRes.ok) {
-    return NextResponse.json({ error: slugsRes.error }, { status: 400 });
+const compareQuerySchema = z.object({
+  phones: z.string().trim().min(1),
+  currency: z.string().trim().optional(),
+});
+
+export async function GET(req: NextRequest) {
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const rl = getRateLimitHeaders(ip);
+  if (rl.limited) {
+    return jsonError("Too many requests", 429, rl.headers);
   }
-  const slugs = slugsRes.value;
+
+  const parsed = compareQuerySchema.safeParse({
+    phones: req.nextUrl.searchParams.get("phones") ?? "",
+    currency: req.nextUrl.searchParams.get("currency") ?? undefined,
+  });
+
+  if (!parsed.success) {
+    return jsonError("Missing phones query parameter", 400, rl.headers);
+  }
+
+  const slugs = Array.from(
+    new Set(
+      parsed.data.phones
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+    )
+  ).slice(0, 4);
 
   if (slugs.length === 0) {
-    return NextResponse.json({ data: [], requested: [], missing: [] });
+    return jsonError("No valid phone slugs provided", 400, rl.headers);
   }
 
-  let supabase;
+  const targetCurrency = normalizeCurrencyCode(parsed.data.currency ?? "INR");
+
   try {
-    supabase = createPublicSupabase();
-  } catch {
+    const [supabase, fx] = await Promise.all([createPublicSupabase(), getFxRates()]);
+    const { data: rows, error } = await supabase
+      .from("phones_public")
+      .select("*, brands(name, slug)")
+      .in("slug", slugs);
+
+    if (error) {
+      return jsonError("Failed to fetch comparison phones", 500, rl.headers);
+    }
+
+    const bySlug = new Map((rows ?? []).map((r) => [r.slug, r]));
+    const ordered = slugs
+      .map((slug) => bySlug.get(slug))
+      .filter((item): item is NonNullable<typeof item> => Boolean(item))
+      .map((phone) => {
+        const conversion = convertCurrency(
+          phone.starting_price,
+          phone.currency,
+          targetCurrency,
+          fx
+        );
+        return {
+          ...phone,
+          display_price: conversion.value,
+          display_currency: targetCurrency,
+          fx_converted: conversion.converted,
+          fx_as_of: conversion.asOf,
+        };
+      });
+
     return NextResponse.json(
-      { error: "Database not configured.", data: [], requested: slugs, missing: slugs },
-      { status: 503 }
+      {
+        phones: ordered,
+        missing_slugs: slugs.filter((s) => !bySlug.has(s)),
+        currency: targetCurrency,
+        fx: {
+          fetched_at: fx.fetched_at,
+          is_fallback: fx.is_fallback,
+          label: `Reference FX rate as of ${fx.fetched_at}`,
+        },
+        license: "CC BY-SA 4.0",
+      },
+      {
+        headers: {
+          "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300",
+          ...rl.headers,
+        },
+      }
     );
+  } catch {
+    return jsonError("Database unavailable", 503, rl.headers);
   }
-
-  const { data, error } = await supabase
-    .from("phones")
-    .select(
-      `
-      id,
-      slug,
-      name,
-      model_number,
-      launch_date,
-      chipset,
-      display_size_inches,
-      battery_capacity_mah,
-      starting_price,
-      price_currency,
-      operating_system,
-      specifications,
-      verification_status,
-      updated_at,
-      brand:brands(name),
-      phone_variants(ram_gb, storage_gb, region, color),
-      benchmarks(benchmark_name, score),
-      phone_images(image_url, sort_order)
-    `
-    )
-    .in("slug", slugs);
-
-  if (error) {
-    console.error("Compare API error:", error.message);
-    return NextResponse.json({ error: "Comparison lookup failed" }, { status: 500 });
-  }
-
-  const bySlug = new Map<string, ComparisonPhone>();
-  for (const row of (data ?? []) as any[]) {
-    const brandName = Array.isArray(row.brand)
-      ? row.brand[0]?.name ?? "Unknown brand"
-      : row.brand?.name ?? "Unknown brand";
-
-    const images = Array.isArray(row.phone_images)
-      ? [...row.phone_images].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
-      : [];
-
-    bySlug.set(row.slug, {
-      id: row.id,
-      slug: row.slug,
-      name: row.name,
-      brand: brandName,
-      model_number: row.model_number ?? null,
-      launch_date: row.launch_date ?? null,
-      chipset: row.chipset ?? null,
-      display_size_inches: row.display_size_inches ?? null,
-      battery_capacity_mah: row.battery_capacity_mah ?? null,
-      starting_price: row.starting_price ?? null,
-      price_currency: row.price_currency ?? null,
-      operating_system: row.operating_system ?? null,
-      verification_status: row.verification_status ?? "unverified",
-      updated_at: row.updated_at ?? null,
-      specifications: row.specifications && typeof row.specifications === "object" ? row.specifications : {},
-      variants: Array.isArray(row.phone_variants) ? row.phone_variants : [],
-      benchmarks: Array.isArray(row.benchmarks) ? row.benchmarks : [],
-      images,
-    });
-  }
-
-  const ordered: ComparisonPhone[] = [];
-  const missing: string[] = [];
-  for (const slug of slugs) {
-    const match = bySlug.get(slug);
-    if (match) ordered.push(match);
-    else missing.push(slug);
-  }
-
-  return NextResponse.json(
-    { data: ordered, requested: slugs, missing, license: "CC BY-SA 4.0" },
-    { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" } }
-  );
 }
