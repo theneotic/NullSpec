@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getRateLimitHeaders, jsonError } from "@/lib/api-utils";
+import { computeSpecScore } from "@/lib/comparison";
 import { createPublicSupabase } from "@/lib/supabase/server";
 
 const phonesQuerySchema = z.object({
@@ -90,6 +91,66 @@ export async function GET(req: NextRequest) {
       }
     }
 
+    const safeQ = sanitizeUnicodeQuery(q);
+    const excludeSlugs = (exclude ?? "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .slice(0, 10);
+    const offset = (page - 1) * page_size;
+
+    const { data: rpcRows, error: rpcError } = await supabase.rpc("search_phones_fast", {
+      p_query: safeQ ?? null,
+      p_brand_id: brandIdFilter ?? null,
+      p_min_price: min_price ?? null,
+      p_max_price: max_price ?? null,
+      p_ram_gte: ram_gte ?? null,
+      p_battery_gte: battery_gte ?? null,
+      p_refresh_rate_gte: refresh_rate_gte ?? null,
+      p_verification: verification ?? null,
+      p_sort: sort,
+      p_limit: page_size,
+      p_offset: offset,
+      p_exclude_slugs: excludeSlugs.length > 0 ? excludeSlugs : null,
+    });
+
+    if (!rpcError && Array.isArray(rpcRows)) {
+      const items = rpcRows.map((row: any) => ({
+        id: row.id,
+        slug: row.slug,
+        name: row.name,
+        brand: row.brand_name ?? "Unknown",
+        brand_slug: row.brand_slug ?? null,
+        chipset: row.chipset,
+        display_size: row.display_size_inches,
+        battery_mah: row.battery_capacity_mah,
+        ram_gb: row.ram_gb,
+        refresh_rate: row.refresh_rate,
+        starting_price: row.starting_price,
+        currency: row.price_currency,
+        verification_status: row.verification_status,
+        is_published: row.is_published,
+        image_url: row.image_url ?? null,
+        spec_score: computeSpecScore(row),
+      }));
+
+      return NextResponse.json(
+        {
+          items,
+          page,
+          page_size,
+          total: items.length < page_size ? offset + items.length : offset + page_size + 1,
+          license: "CC BY-SA 4.0",
+        },
+        {
+          headers: {
+            "Cache-Control": "public, s-maxage=120, stale-while-revalidate=600",
+            ...rl.headers,
+          },
+        }
+      );
+    }
+
     let query = supabase
       .from("phones_public")
       .select(
@@ -97,15 +158,9 @@ export async function GET(req: NextRequest) {
         { count: "estimated" }
       );
 
-    const safeQ = sanitizeUnicodeQuery(q);
     if (safeQ) {
       query = query.or(`model_name.ilike.%${safeQ}%,chipset.ilike.%${safeQ}%`);
     }
-    const excludeSlugs = (exclude ?? "")
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean)
-      .slice(0, 10);
     if (excludeSlugs.length > 0) {
       query = query.not("slug", "in", `(${excludeSlugs.map((s) => `"${s.replace(/"/g, "")}"`).join(",")})`);
     }

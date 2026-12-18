@@ -380,6 +380,40 @@ export function CompareWorkspace() {
           </div>
         </div>
 
+        {phones.length >= 2 && (
+          <div
+            className="notice"
+            style={{
+              marginBottom: 16,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              flexWrap: "wrap",
+              gap: 10,
+            }}
+          >
+            {(() => {
+              let bestIdx = 0;
+              for (let i = 1; i < phones.length; i++) {
+                const aScore = (phones[i].spec_score ?? 0) * 100 + (winCounts[i] ?? 0);
+                const bScore = (phones[bestIdx].spec_score ?? 0) * 100 + (winCounts[bestIdx] ?? 0);
+                if (aScore > bScore) bestIdx = i;
+              }
+              const leader = phones[bestIdx];
+              return (
+                <>
+                  <span>
+                    <Trophy size={14} style={{ marginRight: 6, verticalAlign: "text-bottom" }} />
+                    <strong>Overall Leader: {leader.name}</strong>
+                    {typeof leader.spec_score === "number" ? ` (${leader.spec_score}/100 Spec Score)` : ""} — leads in{" "}
+                    {winCounts[bestIdx]} spec {winCounts[bestIdx] === 1 ? "category" : "categories"}.
+                  </span>
+                </>
+              );
+            })()}
+          </div>
+        )}
+
         {phones.length === 0 ? (
           <div className="compare-empty-state">
             <ArrowLeftRight size={28} color="#98a2b3" />
@@ -399,11 +433,18 @@ export function CompareWorkspace() {
         ) : (
           <div className="compare-table-wrap">
             <table className="compare-table compare-matrix">
-              <thead>
+              <thead style={{ position: "sticky", top: 0, zIndex: 5 }}>
                 <tr>
                   <th className="sticky-col">Specification</th>
                   {phones.map((phone) => (
-                    <th key={phone.id}>{phone.name}</th>
+                    <th key={phone.id}>
+                      <div>{phone.name}</div>
+                      {typeof phone.spec_score === "number" && (
+                        <div className="muted" style={{ fontSize: 11, fontWeight: 600 }}>
+                          {phone.spec_score}/100 Spec Score
+                        </div>
+                      )}
+                    </th>
                   ))}
                 </tr>
               </thead>
