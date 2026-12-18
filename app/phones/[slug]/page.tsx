@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeftRight } from "lucide-react";
 import { getPhoneBySlug } from "@/lib/phones";
+import { buildComparisonMatrix, computeSpecScore } from "@/lib/comparison";
 import { safeHttpUrl } from "@/lib/url";
 
 export const revalidate = 300;
@@ -17,6 +18,34 @@ export default async function PhonePage({ params }: { params: Promise<{ slug: st
     : [];
   const primaryImage = images[0]?.image_url ?? null;
   const variants = Array.isArray(phone.phone_variants) ? phone.phone_variants : [];
+  const brandName = Array.isArray(phone.brand) ? phone.brand[0]?.name ?? "Unknown" : phone.brand?.name ?? "Unknown";
+  const specScore = computeSpecScore({ ...phone, variants });
+  const { sections } = buildComparisonMatrix([
+    {
+      id: phone.id,
+      slug: phone.slug,
+      name: phone.name,
+      brand: brandName,
+      model_number: phone.model_number ?? null,
+      launch_date: phone.launch_date ?? null,
+      chipset: phone.chipset ?? null,
+      display_size_inches: phone.display_size_inches ?? null,
+      battery_capacity_mah: phone.battery_capacity_mah ?? null,
+      starting_price: phone.starting_price ?? null,
+      price_currency: phone.price_currency ?? null,
+      operating_system: phone.operating_system ?? null,
+      verification_status: phone.verification_status ?? null,
+      updated_at: phone.updated_at ?? null,
+      specifications: specs,
+      variants,
+      benchmarks: [],
+      images,
+      spec_score: specScore,
+    },
+  ]);
+  const populatedSections = sections
+    .map((s) => ({ ...s, rows: s.rows.filter((r) => !r.allEmpty) }))
+    .filter((s) => s.rows.length > 0);
   const priceLabel =
     phone.starting_price != null
       ? phone.price_currency
@@ -96,6 +125,26 @@ export default async function PhonePage({ params }: { params: Promise<{ slug: st
             </table>
           </div>
         </div>
+
+        {populatedSections.length > 0 && (
+          <div style={{ marginTop: 24, marginBottom: 24 }}>
+            {populatedSections.map((sec) => (
+              <div key={sec.title} style={{ marginBottom: 20 }}>
+                <h3 style={{ marginBottom: 8 }}>{sec.title}</h3>
+                <table className="compare-table">
+                  <tbody>
+                    {sec.rows.map((row) => (
+                      <tr key={row.key}>
+                        <td style={{ width: "34%" }}>{row.label}</td>
+                        <td>{row.cells[0]?.display ?? "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ))}
+          </div>
+        )}
 
         {variants.length > 0 ? (
           <>

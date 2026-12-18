@@ -56,10 +56,55 @@ export async function GET(req: NextRequest) {
     }
 
     const bySlug = new Map((rows ?? []).map((r: any) => [r.slug, r]));
-    const ordered = slugs
+    const orderedRaw = slugs
       .map((slug) => bySlug.get(slug))
-      .filter((item): item is NonNullable<typeof item> => Boolean(item))
-      .map((phone: any) => {
+      .filter((item): item is NonNullable<typeof item> => Boolean(item));
+
+    const ordered = await Promise.all(
+      orderedRaw.map(async (rawPhone: any) => {
+        let phone = rawPhone;
+        const stubUrl = (phone.specifications as Record<string, unknown> | null)?.url;
+        if (!phone.chipset && typeof stubUrl === "string" && stubUrl.startsWith("https://gettechapi.github.io/TechAPI/")) {
+          try {
+            const res = await fetch(stubUrl, { next: { revalidate: 3600 } });
+            if (res.ok) {
+              const detail = await res.json();
+              const ramGb = detail.ram_gb ?? detail.variant?.memory?.ram_gb ?? null;
+              const storageGb =
+                (Array.isArray(detail.storage_options_gb) ? detail.storage_options_gb[0] : null) ??
+                detail.variant?.memory?.storage_gb ??
+                null;
+              phone = {
+                ...phone,
+                chipset: detail.soc?.name ?? phone.chipset,
+                display_size_inches: detail.display?.size_inch ?? phone.display_size_inches,
+                battery_capacity_mah: detail.battery_mah ?? phone.battery_capacity_mah,
+                operating_system: detail.os ?? phone.operating_system,
+                launch_date: detail.release_date ?? phone.launch_date,
+                starting_price: detail.msrp_usd ?? phone.starting_price,
+                price_currency: detail.msrp_usd != null ? "USD" : phone.price_currency,
+                brands: detail.brand?.name ? { name: detail.brand.name, slug: detail.brand.slug ?? null } : phone.brands,
+                specifications: detail,
+                phone_variants:
+                  Array.isArray(phone.phone_variants) && phone.phone_variants.length > 0
+                    ? phone.phone_variants
+                    : ramGb || storageGb
+                      ? [
+                          {
+                            id: "hydrated",
+                            model_number: Array.isArray(detail.model_numbers) ? detail.model_numbers[0] ?? null : null,
+                            region: detail.variant?.region ?? detail.variant?.market_country ?? null,
+                            ram_gb: ramGb,
+                            storage_gb: storageGb,
+                            color: null,
+                          },
+                        ]
+                      : [],
+              };
+            }
+          } catch {}
+        }
+
         const brandObj = Array.isArray(phone.brands) ? phone.brands[0] : phone.brands;
         const images = Array.isArray(phone.phone_images)
           ? [...phone.phone_images].sort((a: any, b: any) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
@@ -91,7 +136,8 @@ export async function GET(req: NextRequest) {
           fx_converted: conversion.converted,
           fx_as_of: conversion.asOf,
         };
-      });
+      })
+    );
 
     return NextResponse.json(
       {

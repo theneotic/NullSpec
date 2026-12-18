@@ -142,7 +142,7 @@ function extractRamGb(phone: ComparisonPhone): { display: string; numeric: numbe
       return { display: unique.map((n) => `${n} GB`).join(" / "), numeric: Math.max(...unique) };
     }
   }
-  const num = pickNumber(specs, ["performance.ram_gb", "memory.ram_gb", "ram_gb", "ram"]);
+  const num = pickNumber(specs, ["performance.ram_gb", "memory.ram_gb", "variant.memory.ram_gb", "ram_gb", "ram"]);
   if (num != null) return { display: `${num} GB`, numeric: num };
   return { display: "—", numeric: null };
 }
@@ -159,7 +159,13 @@ function extractStorageGb(phone: ComparisonPhone): { display: string; numeric: n
     };
   }
   const specs = asRecord(phone.specifications);
-  const raw = getNested(specs, "performance.storage_gb") ?? getNested(specs, "memory.storage_gb") ?? getNested(specs, "storage_gb") ?? getNested(specs, "storage");
+  const raw =
+    getNested(specs, "storage_options_gb") ??
+    getNested(specs, "performance.storage_gb") ??
+    getNested(specs, "memory.storage_gb") ??
+    getNested(specs, "variant.memory.storage_gb") ??
+    getNested(specs, "storage_gb") ??
+    getNested(specs, "storage");
   if (Array.isArray(raw)) {
     const nums = raw.map((x) => Number(String(x).match(/\d+/)?.[0])).filter((n) => Number.isFinite(n) && n > 0);
     if (nums.length) {
@@ -185,6 +191,18 @@ function extractResolution(specs: JsonRecord): string | null {
 }
 
 function extractCamera(specs: JsonRecord, side: "rear" | "front"): string | null {
+  const arr = getNested(specs, "cameras");
+  if (Array.isArray(arr) && arr.length > 0) {
+    const matched = arr
+      .filter((c): c is JsonRecord => Boolean(c && typeof c === "object"))
+      .filter((c) => {
+        const t = String(c.type ?? "").toLowerCase();
+        return side === "rear" ? t !== "selfie" && t !== "front" : t === "selfie" || t === "front";
+      })
+      .map((c) => (c.mp ? `${c.mp} MP` : null))
+      .filter(Boolean);
+    if (matched.length > 0) return matched.join(" + ");
+  }
   const paths =
     side === "rear"
       ? ["camera.rear", "cameras.rear", "main_camera", "rear_camera", "camera.main"]
