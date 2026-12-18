@@ -12,6 +12,7 @@ export type PhoneSummary = {
   starting_price: number | null;
   currency: string | null;
   verification_status: VerificationStatus | null;
+  image_url?: string | null;
   is_published?: boolean;
   verified_at?: string | null;
 };

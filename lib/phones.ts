@@ -32,7 +32,7 @@ export async function getPhones(options: GetPhonesOptions = {}): Promise<PhoneSu
   let request = supabase
     .from("phones")
     .select(
-      "id, slug, name, brand:brands(name), chipset, display_size_inches, battery_capacity_mah, starting_price, price_currency, verification_status"
+      "id, slug, name, brand:brands(name), chipset, display_size_inches, battery_capacity_mah, starting_price, price_currency, verification_status, phone_images(image_url, sort_order)"
     )
     .order(sort === "recent" ? "created_at" : "name", { ascending: sort !== "recent" })
     .limit(limit);
@@ -46,20 +46,26 @@ export async function getPhones(options: GetPhonesOptions = {}): Promise<PhoneSu
     return [];
   }
 
-  return (data ?? []).map((row: any) => ({
-    id: row.id,
-    slug: row.slug,
-    name: row.name,
-    brand: Array.isArray(row.brand)
-      ? row.brand[0]?.name ?? "Unknown brand"
-      : row.brand?.name ?? "Unknown brand",
-    chipset: row.chipset,
-    display_size: row.display_size_inches,
-    battery_mah: row.battery_capacity_mah,
-    starting_price: row.starting_price,
-    currency: row.price_currency,
-    verification_status: row.verification_status,
-  }));
+  return (data ?? []).map((row: any) => {
+    const images = Array.isArray(row.phone_images)
+      ? [...row.phone_images].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+      : [];
+    return {
+      id: row.id,
+      slug: row.slug,
+      name: row.name,
+      brand: Array.isArray(row.brand)
+        ? row.brand[0]?.name ?? "Unknown brand"
+        : row.brand?.name ?? "Unknown brand",
+      chipset: row.chipset,
+      display_size: row.display_size_inches,
+      battery_mah: row.battery_capacity_mah,
+      starting_price: row.starting_price,
+      currency: row.price_currency,
+      verification_status: row.verification_status,
+      image_url: images[0]?.image_url ?? null,
+    };
+  });
 }
 
 export async function getPhoneBySlug(slug: string) {
@@ -67,7 +73,7 @@ export async function getPhoneBySlug(slug: string) {
   const { data, error } = await supabase
     .from("phones")
     .select(
-      "id, slug, name, model_number, launch_date, status, chipset, display_size_inches, battery_capacity_mah, starting_price, price_currency, operating_system, specifications, verification_status, source_license, updated_at, created_at, brand:brands(name), phone_sources(provider, source_url, source_license, verification_status, last_checked_at)"
+      "id, slug, name, model_number, launch_date, status, chipset, display_size_inches, battery_capacity_mah, starting_price, price_currency, operating_system, specifications, verification_status, source_license, updated_at, created_at, brand:brands(name), phone_sources(provider, source_url, source_license, verification_status, last_checked_at), phone_images(image_url, image_type, attribution, license, sort_order), phone_variants(id, model_number, region, ram_gb, storage_gb, color)"
     )
     .eq("slug", slug)
     .maybeSingle();

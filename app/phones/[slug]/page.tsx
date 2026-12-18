@@ -12,6 +12,11 @@ export default async function PhonePage({ params }: { params: Promise<{ slug: st
   if (!phone) notFound();
 
   const specs = phone.specifications ?? {};
+  const images = Array.isArray(phone.phone_images)
+    ? [...phone.phone_images].sort((a: any, b: any) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+    : [];
+  const primaryImage = images[0]?.image_url ?? null;
+  const variants = Array.isArray(phone.phone_variants) ? phone.phone_variants : [];
   const priceLabel =
     phone.starting_price != null
       ? phone.price_currency
@@ -45,7 +50,16 @@ export default async function PhonePage({ params }: { params: Promise<{ slug: st
       <div className="compare-panel" style={{ marginBottom: 35 }}>
         <div style={{ display: "grid", gridTemplateColumns: "minmax(180px, 1fr) 2fr", gap: 25 }}>
           <div className="phone-art" style={{ height: 260 }}>
-            <div className="device" style={{ transform: "scale(1.55)" }} />
+            {primaryImage ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={primaryImage}
+                alt={phone.name}
+                style={{ maxHeight: "100%", maxWidth: "100%", objectFit: "contain" }}
+              />
+            ) : (
+              <div className="device" style={{ transform: "scale(1.55)" }} />
+            )}
           </div>
           <div>
             <h2 style={{ marginTop: 0 }}>Technical specifications</h2>
@@ -79,6 +93,34 @@ export default async function PhonePage({ params }: { params: Promise<{ slug: st
             </table>
           </div>
         </div>
+
+        {variants.length > 0 ? (
+          <>
+            <h3>Variants</h3>
+            <table className="compare-table" style={{ marginBottom: 24 }}>
+              <thead>
+                <tr>
+                  <th>Model</th>
+                  <th>Region</th>
+                  <th>RAM</th>
+                  <th>Storage</th>
+                  <th>Color</th>
+                </tr>
+              </thead>
+              <tbody>
+                {variants.map((v: any) => (
+                  <tr key={v.id}>
+                    <td>{v.model_number ?? "—"}</td>
+                    <td>{v.region ?? "—"}</td>
+                    <td>{v.ram_gb ? `${v.ram_gb} GB` : "—"}</td>
+                    <td>{v.storage_gb ? `${v.storage_gb} GB` : "—"}</td>
+                    <td>{v.color ?? "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
+        ) : null}
 
         <h3>Data sources &amp; attribution</h3>
         {(phone.phone_sources ?? []).length > 0 ? (

@@ -13,8 +13,18 @@ export function PhoneCard({ phone }: { phone: PhoneSummary }) {
   return (
     <div className="phone-card">
       <Link href={`/phones/${phone.slug}`} style={{ display: "block" }}>
-        <div className="phone-art" aria-hidden="true">
-          <div className="device" />
+        <div className="phone-art" aria-hidden={!phone.image_url}>
+          {phone.image_url ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={phone.image_url}
+              alt={phone.name}
+              loading="lazy"
+              style={{ maxHeight: "100%", maxWidth: "100%", objectFit: "contain" }}
+            />
+          ) : (
+            <div className="device" />
+          )}
         </div>
         <div className="phone-brand">{phone.brand}</div>
         <h3>{phone.name}</h3>
