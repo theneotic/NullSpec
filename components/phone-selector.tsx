@@ -146,34 +146,81 @@ export function PhoneSelector({
                   : "No imported phones found yet. Run npm run import:techapi."}
             </div>
           ) : (
-            results.map((phone, idx) => (
-              <button
-                key={phone.id}
-                type="button"
-                role="option"
-                aria-selected={idx === activeIndex}
-                className={`selector-item ${idx === activeIndex ? "is-active" : ""}`}
-                onMouseEnter={() => setActiveIndex(idx)}
-                onClick={() => handleSelect(phone.slug)}
-              >
-                <div className="selector-item-main">
-                  <span className="selector-item-brand">{phone.brand}</span>
-                  <strong>{phone.name}</strong>
-                  <span className="selector-item-meta">
-                    {[
-                      phone.chipset,
-                      phone.display_size ? `${phone.display_size}"` : null,
-                      phone.battery_mah ? `${phone.battery_mah} mAh` : null,
-                    ]
+            results.map((phone, idx) => {
+              const variantLabel =
+                phone.ram_gb || phone.storage_gb
+                  ? [phone.ram_gb ? `${phone.ram_gb}GB RAM` : null, phone.storage_gb ? `${phone.storage_gb}GB` : null]
                       .filter(Boolean)
-                      .join(" · ") || "Specifications available"}
+                      .join(" + ")
+                  : null;
+              const priceText =
+                phone.starting_price != null
+                  ? phone.currency
+                    ? `${phone.currency} ${Number(phone.starting_price).toLocaleString()}`
+                    : Number(phone.starting_price).toLocaleString()
+                  : null;
+              return (
+                <button
+                  key={phone.id}
+                  type="button"
+                  role="option"
+                  aria-selected={idx === activeIndex}
+                  className={`selector-item ${idx === activeIndex ? "is-active" : ""}`}
+                  onMouseEnter={() => setActiveIndex(idx)}
+                  onClick={() => handleSelect(phone.slug)}
+                >
+                  <div style={{ display: "flex", alignItems: "center", gap: 11, minWidth: 0, flex: 1 }}>
+                    <div
+                      style={{
+                        width: 36,
+                        height: 44,
+                        borderRadius: 5,
+                        background: "var(--surface-alt)",
+                        border: "1px solid var(--line)",
+                        display: "grid",
+                        placeItems: "center",
+                        flexShrink: 0,
+                        overflow: "hidden",
+                      }}
+                    >
+                      {phone.image_url ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={phone.image_url}
+                          alt={phone.name}
+                          width={36}
+                          height={44}
+                          loading="lazy"
+                          style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }}
+                        />
+                      ) : (
+                        <div className="device" style={{ transform: "scale(0.28)" }} />
+                      )}
+                    </div>
+                    <div className="selector-item-main">
+                      <span className="selector-item-brand">{phone.brand}</span>
+                      <strong>
+                        {phone.name}
+                        {variantLabel && !phone.name.includes("GB") ? ` (${variantLabel})` : ""}
+                      </strong>
+                      <span className="selector-item-meta">
+                        {[
+                          priceText,
+                          phone.chipset,
+                          phone.battery_mah ? `${phone.battery_mah} mAh` : null,
+                          typeof phone.spec_score === "number" ? `${phone.spec_score}/100` : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ") || "Specifications available"}
+                      </span>
+                    </div>
+                  </div>
+                  <span className="selector-add-icon" aria-hidden="true">
+                    <Plus size={14} />
                   </span>
-                </div>
-                <span className="selector-add-icon" aria-hidden="true">
-                  <Plus size={14} />
-                </span>
-              </button>
-            ))
+                </button>
+              );
+            })
           )}
         </div>
       )}

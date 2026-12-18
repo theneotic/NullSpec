@@ -124,7 +124,8 @@ export async function GET(req: NextRequest) {
         chipset: row.chipset,
         display_size: row.display_size_inches,
         battery_mah: row.battery_capacity_mah,
-        ram_gb: row.ram_gb,
+        ram_gb: row.ram_gb ?? null,
+        storage_gb: row.storage_gb ?? null,
         refresh_rate: row.refresh_rate,
         starting_price: row.starting_price,
         currency: row.price_currency,
@@ -154,7 +155,7 @@ export async function GET(req: NextRequest) {
     let query = supabase
       .from("phones_public")
       .select(
-        "id, slug, model_name, chipset, display_size, battery_mah, ram_gb, refresh_rate, camera_main_mp, starting_price, currency, verification_status, is_published, created_at, brands(name, slug), phone_images(image_url, sort_order)",
+        "id, slug, model_name, chipset, display_size, battery_mah, ram_gb, storage_gb, refresh_rate, camera_main_mp, starting_price, currency, verification_status, is_published, created_at, brands(name, slug), phone_images(image_url, sort_order)",
         { count: "estimated" }
       );
 
@@ -204,7 +205,8 @@ export async function GET(req: NextRequest) {
         chipset: row.chipset,
         display_size: row.display_size,
         battery_mah: row.battery_mah,
-        ram_gb: row.ram_gb,
+        ram_gb: row.ram_gb ?? null,
+        storage_gb: row.storage_gb ?? null,
         refresh_rate: row.refresh_rate,
         starting_price: row.starting_price,
         currency: row.currency,

@@ -13,6 +13,8 @@ export type PhoneSummary = {
   currency: string | null;
   verification_status: VerificationStatus | null;
   image_url?: string | null;
+  ram_gb?: number | null;
+  storage_gb?: number | null;
   spec_score?: number;
   is_published?: boolean;
   verified_at?: string | null;
