@@ -85,9 +85,9 @@ export function ThemeToggle() {
 
   function toggleTheme(e: React.MouseEvent<HTMLButtonElement>) {
     const styles = getComputedStyle(document.documentElement);
-    const oldPaper = styles.getPropertyValue("--paper").trim() || "#f3f5f2";
+    const oldPaper = styles.getPropertyValue("--paper").trim() || "#fafafa";
     const oldSurface = styles.getPropertyValue("--surface").trim() || "#ffffff";
-    const oldAccent = styles.getPropertyValue("--blue").trim() || "#155e42";
+    const oldAccent = styles.getPropertyValue("--blue").trim() || "#d97706";
 
     const next = theme === "light" ? "dark" : "light";
     setTheme(next);
