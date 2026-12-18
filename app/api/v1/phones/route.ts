@@ -91,12 +91,12 @@ export async function GET(req: NextRequest) {
       .from("phones_public")
       .select(
         "id, slug, model_name, chipset, display_size, battery_mah, ram_gb, refresh_rate, starting_price, currency, verification_status, is_published, created_at, brands(name, slug)",
-        { count: "exact" }
+        { count: "estimated" }
       );
 
     const safeQ = sanitizeUnicodeQuery(q);
     if (safeQ) {
-      query = query.or(`model_name.ilike.%${safeQ}%,chipset.ilike.%${safeQ}%,slug.ilike.%${safeQ}%`);
+      query = query.or(`model_name.ilike.%${safeQ}%,chipset.ilike.%${safeQ}%`);
     }
     if (brandIdFilter) query = query.eq("brand_id", brandIdFilter);
     if (min_price !== undefined) query = query.gte("starting_price", min_price);
