@@ -93,6 +93,51 @@ async function fetchPhoneBySlugUncached(slug: string) {
     .eq("slug", slug)
     .maybeSingle();
   if (error) throw new Error(error.message);
+  if (!data) return null;
+
+  // On-demand hydration if the row only has a shallow TechAPI stub ({ url, name, slug })
+  const stubUrl = (data.specifications as Record<string, unknown> | null)?.url;
+  if (!data.chipset && typeof stubUrl === "string" && stubUrl.startsWith("https://gettechapi.github.io/TechAPI/")) {
+    try {
+      const res = await fetch(stubUrl, { next: { revalidate: 3600 } });
+      if (res.ok) {
+        const detail = await res.json();
+        const ramGb = detail.ram_gb ?? detail.variant?.memory?.ram_gb ?? null;
+        const storageGb =
+          (Array.isArray(detail.storage_options_gb) ? detail.storage_options_gb[0] : null) ??
+          detail.variant?.memory?.storage_gb ??
+          null;
+        return {
+          ...data,
+          chipset: detail.soc?.name ?? data.chipset,
+          display_size_inches: detail.display?.size_inch ?? data.display_size_inches,
+          battery_capacity_mah: detail.battery_mah ?? data.battery_capacity_mah,
+          operating_system: detail.os ?? data.operating_system,
+          launch_date: detail.release_date ?? data.launch_date,
+          starting_price: detail.msrp_usd ?? data.starting_price,
+          price_currency: detail.msrp_usd != null ? "USD" : data.price_currency,
+          brand: detail.brand?.name ? { name: detail.brand.name } : data.brand,
+          specifications: detail,
+          phone_variants:
+            data.phone_variants?.length > 0
+              ? data.phone_variants
+              : ramGb || storageGb
+                ? [
+                    {
+                      id: "hydrated",
+                      model_number: Array.isArray(detail.model_numbers) ? detail.model_numbers[0] ?? null : null,
+                      region: detail.variant?.region ?? detail.variant?.market_country ?? null,
+                      ram_gb: ramGb,
+                      storage_gb: storageGb,
+                      color: null,
+                    },
+                  ]
+                : [],
+        };
+      }
+    } catch {}
+  }
+
   return data;
 }
 
