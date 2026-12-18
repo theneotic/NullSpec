@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getRateLimitHeaders, jsonError } from "@/lib/api-utils";
+import { computeSpecScore } from "@/lib/comparison";
 import { convertCurrency, normalizeCurrencyCode } from "@/lib/currency";
 import { getFxRates } from "@/lib/providers/frankfurter";
 import { createPublicSupabase } from "@/lib/supabase/server";
@@ -45,18 +46,33 @@ export async function GET(req: NextRequest) {
     const [supabase, fx] = await Promise.all([createPublicSupabase(), getFxRates()]);
     const { data: rows, error } = await supabase
       .from("phones_public")
-      .select("*, brands(name, slug)")
+      .select(
+        "*, brands(name, slug), phone_images(image_url, sort_order, license, attribution), phone_variants(id, model_number, region, ram_gb, storage_gb, color), benchmarks(benchmark_name, benchmark_version, score, measured_at)"
+      )
       .in("slug", slugs);
 
     if (error) {
       return jsonError("Failed to fetch comparison phones", 500, rl.headers);
     }
 
-    const bySlug = new Map((rows ?? []).map((r) => [r.slug, r]));
+    const bySlug = new Map((rows ?? []).map((r: any) => [r.slug, r]));
     const ordered = slugs
       .map((slug) => bySlug.get(slug))
       .filter((item): item is NonNullable<typeof item> => Boolean(item))
-      .map((phone) => {
+      .map((phone: any) => {
+        const brandObj = Array.isArray(phone.brands) ? phone.brands[0] : phone.brands;
+        const images = Array.isArray(phone.phone_images)
+          ? [...phone.phone_images].sort((a: any, b: any) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+          : [];
+        const variants = Array.isArray(phone.phone_variants) ? phone.phone_variants : [];
+        const benchmarks = Array.isArray(phone.benchmarks)
+          ? phone.benchmarks.map((b: any) => ({
+              benchmark_name: b.benchmark_name,
+              score: Number(b.score),
+              suite_version: b.benchmark_version ?? null,
+              measured_at: b.measured_at ?? null,
+            }))
+          : [];
         const conversion = convertCurrency(
           phone.starting_price,
           phone.currency,
@@ -65,6 +81,11 @@ export async function GET(req: NextRequest) {
         );
         return {
           ...phone,
+          brand: (brandObj as { name?: string } | null)?.name ?? "Unknown",
+          images,
+          variants,
+          benchmarks,
+          spec_score: computeSpecScore({ ...phone, variants }),
           display_price: conversion.value,
           display_currency: targetCurrency,
           fx_converted: conversion.converted,

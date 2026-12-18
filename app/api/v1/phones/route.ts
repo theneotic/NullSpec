@@ -15,6 +15,7 @@ const phonesQuerySchema = z.object({
   sort: z.enum(["newest", "price_asc", "price_desc", "battery_desc"]).default("newest"),
   page: z.coerce.number().int().min(1).default(1),
   page_size: z.coerce.number().int().min(1).max(100).default(24),
+  exclude: z.string().trim().max(500).optional(),
 });
 
 function sanitizeUnicodeQuery(raw?: string): string | undefined {
@@ -44,7 +45,8 @@ export async function GET(req: NextRequest) {
     verification: sp.get("verification") ?? undefined,
     sort: sp.get("sort") ?? undefined,
     page: sp.get("page") ?? undefined,
-    page_size: sp.get("page_size") ?? undefined,
+    page_size: sp.get("page_size") ?? sp.get("limit") ?? undefined,
+    exclude: sp.get("exclude") ?? undefined,
   });
 
   if (!parsed.success) {
@@ -65,6 +67,7 @@ export async function GET(req: NextRequest) {
       sort,
       page,
       page_size,
+      exclude,
     } = parsed.data;
 
     let brandIdFilter: string | undefined;
@@ -90,13 +93,21 @@ export async function GET(req: NextRequest) {
     let query = supabase
       .from("phones_public")
       .select(
-        "id, slug, model_name, chipset, display_size, battery_mah, ram_gb, refresh_rate, starting_price, currency, verification_status, is_published, created_at, brands(name, slug)",
+        "id, slug, model_name, chipset, display_size, battery_mah, ram_gb, refresh_rate, camera_main_mp, starting_price, currency, verification_status, is_published, created_at, brands(name, slug), phone_images(image_url, sort_order)",
         { count: "estimated" }
       );
 
     const safeQ = sanitizeUnicodeQuery(q);
     if (safeQ) {
       query = query.or(`model_name.ilike.%${safeQ}%,chipset.ilike.%${safeQ}%`);
+    }
+    const excludeSlugs = (exclude ?? "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .slice(0, 10);
+    if (excludeSlugs.length > 0) {
+      query = query.not("slug", "in", `(${excludeSlugs.map((s) => `"${s.replace(/"/g, "")}"`).join(",")})`);
     }
     if (brandIdFilter) query = query.eq("brand_id", brandIdFilter);
     if (min_price !== undefined) query = query.gte("starting_price", min_price);
@@ -124,8 +135,11 @@ export async function GET(req: NextRequest) {
       return jsonError("Failed to fetch phones", 500, rl.headers);
     }
 
-    const items = (data ?? []).map((row) => {
+    const items = (data ?? []).map((row: any) => {
       const brandObj = Array.isArray(row.brands) ? row.brands[0] : row.brands;
+      const imgs = Array.isArray(row.phone_images)
+        ? [...row.phone_images].sort((a: any, b: any) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+        : [];
       return {
         id: row.id,
         slug: row.slug,
@@ -141,6 +155,7 @@ export async function GET(req: NextRequest) {
         currency: row.currency,
         verification_status: row.verification_status,
         is_published: row.is_published,
+        image_url: imgs[0]?.image_url ?? null,
       };
     });
 

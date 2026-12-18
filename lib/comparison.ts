@@ -593,3 +593,65 @@ export function buildComparisonMatrix(phones: ComparisonPhone[]): {
 
   return { sections, winCounts };
 }
+
+/**
+ * Smartprix-style 0-100 Spec Score computed from available hardware specs.
+ * Weights: Processor/Chipset (25), Display (20), Camera (20), Battery (20), Memory/RAM (15).
+ */
+export function computeSpecScore(phone: {
+  chipset?: string | null;
+  display_size_inches?: number | null;
+  battery_capacity_mah?: number | null;
+  ram_gb?: number | null;
+  refresh_rate?: number | null;
+  camera_main_mp?: number | null;
+  specifications?: Record<string, unknown> | null;
+  variants?: { ram_gb: number | null; storage_gb: number | null }[];
+}): number {
+  const specs = asRecord(phone.specifications);
+
+  // 1. Processor (0-25)
+  let cpuScore = 10;
+  const chip = (phone.chipset ?? pickString(specs, ["chipset", "processor", "soc", "hardware.chipset"]) ?? "").toLowerCase();
+  if (/snapdragon 8|apple a1[789]|dimensity 9[234]|exynos 24|tensor g[34]/.test(chip)) cpuScore = 24;
+  else if (/snapdragon 7|dimensity 8|apple a1[456]|exynos 1[34]|tensor g2/.test(chip)) cpuScore = 19;
+  else if (/snapdragon 6|dimensity 7|helio g9/.test(chip)) cpuScore = 15;
+  else if (chip) cpuScore = 13;
+
+  // 2. Display (0-20)
+  const dispSize = phone.display_size_inches ?? pickNumber(specs, ["display_size", "display.size"]) ?? 0;
+  const hz = phone.refresh_rate ?? pickNumber(specs, ["refresh_rate", "display.refresh_rate"], true) ?? 60;
+  let dispScore = 8;
+  if (dispSize >= 6.4) dispScore += 5;
+  else if (dispSize >= 6.0) dispScore += 3;
+  if (hz >= 120) dispScore += 7;
+  else if (hz >= 90) dispScore += 4;
+  else dispScore += 1;
+
+  // 3. Camera (0-20)
+  const mp = phone.camera_main_mp ?? pickNumber(specs, ["camera_main_mp", "camera.main_mp", "camera.rear"], true) ?? 0;
+  let camScore = 8;
+  if (mp >= 108) camScore = 19;
+  else if (mp >= 50) camScore = 17;
+  else if (mp >= 48) camScore = 15;
+  else if (mp >= 12) camScore = 12;
+
+  // 4. Battery (0-20)
+  const bat = phone.battery_capacity_mah ?? pickNumber(specs, ["battery_mah", "battery.capacity_mah"]) ?? 0;
+  let batScore = 8;
+  if (bat >= 6000) batScore = 20;
+  else if (bat >= 5000) batScore = 18;
+  else if (bat >= 4500) batScore = 15;
+  else if (bat >= 3500) batScore = 12;
+
+  // 5. Memory (0-15)
+  const variantRam = phone.variants?.reduce((m, v) => Math.max(m, v.ram_gb ?? 0), 0) ?? 0;
+  const ram = Math.max(phone.ram_gb ?? 0, variantRam, pickNumber(specs, ["ram_gb", "memory.ram_gb"], true) ?? 0);
+  let memScore = 6;
+  if (ram >= 16) memScore = 15;
+  else if (ram >= 12) memScore = 14;
+  else if (ram >= 8) memScore = 12;
+  else if (ram >= 6) memScore = 9;
+
+  return Math.min(99, Math.max(35, cpuScore + dispScore + camScore + batScore + memScore));
+}

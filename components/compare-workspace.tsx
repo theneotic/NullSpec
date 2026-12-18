@@ -112,8 +112,14 @@ export function CompareWorkspace() {
           setError(payload.error || "Unable to load comparison data.");
           setPhones([]);
         } else {
-          setPhones(Array.isArray(payload.data) ? payload.data : []);
-          setMissingSlugs(Array.isArray(payload.missing) ? payload.missing : []);
+          const list = Array.isArray(payload.phones) ? payload.phones : Array.isArray(payload.data) ? payload.data : [];
+          const missing = Array.isArray(payload.missing_slugs)
+            ? payload.missing_slugs
+            : Array.isArray(payload.missing)
+              ? payload.missing
+              : [];
+          setPhones(list);
+          setMissingSlugs(missing);
         }
       } catch (err: any) {
         if (err?.name !== "AbortError") {
@@ -134,8 +140,11 @@ export function CompareWorkspace() {
     const controller = new AbortController();
     const excludeParam = slugs.length ? `&exclude=${encodeURIComponent(slugs.join(","))}` : "";
     fetch(`/api/v1/phones?limit=6${excludeParam}`, { signal: controller.signal })
-      .then((res) => (res.ok ? res.json() : { data: [] }))
-      .then((payload) => setSuggestions(Array.isArray(payload.data) ? payload.data : []))
+      .then((res) => (res.ok ? res.json() : { items: [] }))
+      .then((payload) => {
+        const list = Array.isArray(payload.items) ? payload.items : Array.isArray(payload.data) ? payload.data : [];
+        setSuggestions(list);
+      })
       .catch(() => {});
     return () => controller.abort();
   }, [slugs.join(",")]);
@@ -274,6 +283,11 @@ export function CompareWorkspace() {
               </div>
 
               <div className="slot-badges">
+                {typeof phone.spec_score === "number" && (
+                  <span className="pill pill-win" title="Weighted Spec Score (0-100)">
+                    {phone.spec_score}/100 Spec Score
+                  </span>
+                )}
                 <span className={`pill pill-${phone.verification_status ?? "unverified"}`}>
                   {phone.verification_status ?? "unverified"}
                 </span>

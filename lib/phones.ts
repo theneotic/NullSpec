@@ -1,10 +1,11 @@
 import { createPublicSupabase } from "@/lib/supabase/server";
+import { computeSpecScore } from "@/lib/comparison";
 import type { PhoneSummary } from "@/types/phone";
 
 export type GetPhonesOptions = {
   query?: string;
   brandSlug?: string;
-  sort?: "recent" | "name";
+  sort?: "recent" | "name" | "price_asc" | "price_desc" | "battery_desc";
   limit?: number;
 };
 
@@ -33,9 +34,15 @@ export async function getPhones(options: GetPhonesOptions = {}): Promise<PhoneSu
     .from("phones")
     .select(
       "id, slug, name, brand:brands(name), chipset, display_size_inches, battery_capacity_mah, starting_price, price_currency, verification_status, phone_images(image_url, sort_order)"
-    )
-    .order(sort === "recent" ? "created_at" : "name", { ascending: sort !== "recent" })
-    .limit(limit);
+    );
+
+  if (sort === "recent") request = request.order("created_at", { ascending: false });
+  else if (sort === "price_asc") request = request.order("starting_price", { ascending: true, nullsFirst: false });
+  else if (sort === "price_desc") request = request.order("starting_price", { ascending: false, nullsFirst: false });
+  else if (sort === "battery_desc") request = request.order("battery_capacity_mah", { ascending: false, nullsFirst: false });
+  else request = request.order("name", { ascending: true });
+
+  request = request.limit(limit);
 
   if (query) request = request.ilike("name", `%${query}%`);
   if (brandId) request = request.eq("brand_id", brandId);
@@ -64,6 +71,7 @@ export async function getPhones(options: GetPhonesOptions = {}): Promise<PhoneSu
       currency: row.price_currency,
       verification_status: row.verification_status,
       image_url: images[0]?.image_url ?? null,
+      spec_score: computeSpecScore(row),
     };
   });
 }

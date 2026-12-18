@@ -37,7 +37,12 @@ export function PhoneCard({ phone }: { phone: PhoneSummary }) {
         <div className="phone-price">{priceLabel}</div>
       </Link>
       <div className="phone-card-footer">
-        <span className="pill">{phone.verification_status ?? "Unverified"}</span>
+        <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+          {typeof phone.spec_score === "number" && (
+            <span className="pill pill-win">{phone.spec_score}/100 Spec</span>
+          )}
+          <span className="pill">{phone.verification_status ?? "Unverified"}</span>
+        </div>
         <Link href={`/compare?phones=${encodeURIComponent(phone.slug)}`} className="card-compare-link">
           <ArrowLeftRight size={12} /> Compare
         </Link>

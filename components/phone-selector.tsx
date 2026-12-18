@@ -55,7 +55,8 @@ export function PhoneSelector({
           setError(payload.error || "Unable to search catalogue");
           setResults([]);
         } else {
-          setResults(Array.isArray(payload.data) ? payload.data : []);
+          const list = Array.isArray(payload.items) ? payload.items : Array.isArray(payload.data) ? payload.data : [];
+          setResults(list);
           setActiveIndex(0);
         }
       } catch (err: any) {

@@ -13,6 +13,7 @@ export type PhoneSummary = {
   currency: string | null;
   verification_status: VerificationStatus | null;
   image_url?: string | null;
+  spec_score?: number;
   is_published?: boolean;
   verified_at?: string | null;
 };
@@ -86,4 +87,5 @@ export type ComparisonPhone = {
   variants: PhoneVariant[];
   benchmarks: PhoneBenchmark[];
   images: PhoneImage[];
+  spec_score?: number;
 };
