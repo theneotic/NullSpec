@@ -1,10 +1,19 @@
 import Link from "next/link";
-import { ArrowRight, ShieldCheck, GitCompareArrows, Globe2 } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { SearchForm } from "@/components/search-form";
 import { PhoneCard } from "@/components/phone-card";
 import { getPhones } from "@/lib/phones";
 
 export const revalidate = 300;
+
+const QUICK_SEARCHES = [
+  { label: "Realme", href: "/phones?q=realme" },
+  { label: "Samsung Galaxy", href: "/phones?q=galaxy" },
+  { label: "iPhone", href: "/phones?q=iphone" },
+  { label: "Pixel", href: "/phones?q=pixel" },
+  { label: "OnePlus", href: "/phones?q=oneplus" },
+  { label: "Xiaomi / Redmi", href: "/phones?q=redmi" },
+];
 
 export default async function HomePage() {
   const phones = await getPhones({ sort: "recent", limit: 8 });
@@ -12,29 +21,44 @@ export default async function HomePage() {
     <>
       <section className="hero">
         <div className="shell">
-          <div className="eyebrow">Independent smartphone intelligence</div>
-          <h1>Find the phone that<br /><span style={{ color: "#3457e5" }}>fits your world.</span></h1>
-          <p>Compare detailed specifications, explore performance and make smarter buying decisions across global markets.</p>
+          <div className="eyebrow">Smartphone Spec Index</div>
+          <h1>Compare real phone specs, side by side.</h1>
+          <p>
+            51,500+ devices indexed with Spec Scores, hardware differences, and source attribution. No fluff.
+          </p>
           <SearchForm />
-          <div style={{ display: "flex", gap: 18, flexWrap: "wrap", marginTop: 19, color: "#667085", fontSize: 11, fontWeight: 700 }}>
-            <span>✓ Detailed specifications</span><span>✓ Side-by-side comparisons</span><span>✓ Source transparency</span>
+          <div className="quick-pick-list" style={{ marginTop: 14 }}>
+            {QUICK_SEARCHES.map((item) => (
+              <Link key={item.label} href={item.href} className="quick-pick-chip">
+                {item.label}
+              </Link>
+            ))}
           </div>
         </div>
       </section>
 
       <section className="shell section">
         <div className="section-head">
-          <div><div className="eyebrow">Explore devices</div><h2>Recently added smartphones</h2></div>
-          <Link href="/phones" style={{ color: "#3457e5", fontSize: 13, fontWeight: 700 }}>View all phones <ArrowRight size={14} style={{ display: "inline" }} /></Link>
+          <div>
+            <div className="eyebrow">Catalogue</div>
+            <h2>Recently indexed phones</h2>
+          </div>
+          <Link href="/phones" style={{ color: "var(--blue)", fontSize: 13, fontWeight: 700 }}>
+            Browse all <ArrowRight size={14} style={{ display: "inline", verticalAlign: "text-bottom" }} />
+          </Link>
         </div>
-        {phones.length ? <div className="grid-phones">{phones.slice(0, 8).map(phone => <PhoneCard key={phone.id} phone={phone} />)}</div> : (
-          <div className="notice">Your phone catalogue is ready for import. Configure Supabase, apply the migrations, then run <code>npm run import:techapi</code>. Until then, the live catalogue is empty.</div>
+
+        {phones.length ? (
+          <div className="grid-phones">
+            {phones.slice(0, 8).map((phone) => (
+              <PhoneCard key={phone.id} phone={phone} />
+            ))}
+          </div>
+        ) : (
+          <div className="notice">
+            Catalogue is empty. Run <code>npm run import:techapi</code> to populate devices.
+          </div>
         )}
-        <div className="feature-strip">
-          <div className="feature"><GitCompareArrows size={22} color="#3457e5" /><strong>Compare without the clutter</strong><span>See the differences that matter across display, camera, battery and performance.</span></div>
-          <div className="feature"><ShieldCheck size={22} color="#16a36a" /><strong>Know where data comes from</strong><span>Source and verification status are stored with imported specifications.</span></div>
-          <div className="feature"><Globe2 size={22} color="#7c54d8" /><strong>Built for global markets</strong><span>Regional variants, retailer offers and currencies can be tracked independently.</span></div>
-        </div>
       </section>
     </>
   );
