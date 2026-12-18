@@ -4,6 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { Loader2, Plus, Search } from "lucide-react";
 import type { PhoneSummary } from "@/types/phone";
 
+const MAX_RESULTS = 8;
+const selectorCache = new Map<string, PhoneSummary[]>();
+
 type PhoneSelectorProps = {
   excludeSlugs: string[];
   onSelect: (slug: string) => void;
@@ -38,13 +41,23 @@ export function PhoneSelector({
   useEffect(() => {
     if (!open) return;
 
+    const trimmed = query.trim();
+    const cacheKey = `${trimmed.toLowerCase()}|${excludeSlugs.join(",")}`;
+    const cached = selectorCache.get(cacheKey);
+    if (cached) {
+      setResults(cached);
+      setActiveIndex(0);
+      setLoading(false);
+      return;
+    }
+
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       setLoading(true);
       setError(null);
       try {
-        const params = new URLSearchParams({ limit: "8" });
-        if (query.trim()) params.set("q", query.trim());
+        const params = new URLSearchParams({ limit: String(MAX_RESULTS) });
+        if (trimmed) params.set("q", trimmed);
         if (excludeSlugs.length) params.set("exclude", excludeSlugs.join(","));
 
         const res = await fetch(`/api/v1/phones?${params.toString()}`, {
@@ -56,6 +69,8 @@ export function PhoneSelector({
           setResults([]);
         } else {
           const list = Array.isArray(payload.items) ? payload.items : Array.isArray(payload.data) ? payload.data : [];
+          if (selectorCache.size > 100) selectorCache.clear();
+          selectorCache.set(cacheKey, list);
           setResults(list);
           setActiveIndex(0);
         }

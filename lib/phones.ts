@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache";
 import { createPublicSupabase } from "@/lib/supabase/server";
 import { computeSpecScore } from "@/lib/comparison";
 import type { PhoneSummary } from "@/types/phone";
@@ -9,7 +10,7 @@ export type GetPhonesOptions = {
   limit?: number;
 };
 
-export async function getPhones(options: GetPhonesOptions = {}): Promise<PhoneSummary[]> {
+async function fetchPhonesUncached(options: GetPhonesOptions = {}): Promise<PhoneSummary[]> {
   let supabase;
   try {
     supabase = createPublicSupabase();
@@ -76,7 +77,13 @@ export async function getPhones(options: GetPhonesOptions = {}): Promise<PhoneSu
   });
 }
 
-export async function getPhoneBySlug(slug: string) {
+export const getPhones = unstable_cache(
+  fetchPhonesUncached,
+  ["phones-list"],
+  { revalidate: 120, tags: ["phones"] }
+);
+
+async function fetchPhoneBySlugUncached(slug: string) {
   const supabase = createPublicSupabase();
   const { data, error } = await supabase
     .from("phones")
@@ -88,3 +95,9 @@ export async function getPhoneBySlug(slug: string) {
   if (error) throw new Error(error.message);
   return data;
 }
+
+export const getPhoneBySlug = unstable_cache(
+  fetchPhoneBySlugUncached,
+  ["phone-by-slug"],
+  { revalidate: 300, tags: ["phones"] }
+);
