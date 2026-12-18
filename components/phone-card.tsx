@@ -19,7 +19,10 @@ export function PhoneCard({ phone }: { phone: PhoneSummary }) {
             <img
               src={phone.image_url}
               alt={phone.name}
+              width={160}
+              height={140}
               loading="lazy"
+              decoding="async"
               style={{ maxHeight: "100%", maxWidth: "100%", objectFit: "contain" }}
             />
           ) : (

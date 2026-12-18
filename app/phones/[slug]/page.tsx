@@ -55,6 +55,9 @@ export default async function PhonePage({ params }: { params: Promise<{ slug: st
               <img
                 src={primaryImage}
                 alt={phone.name}
+                width={260}
+                height={260}
+                decoding="async"
                 style={{ maxHeight: "100%", maxWidth: "100%", objectFit: "contain" }}
               />
             ) : (
